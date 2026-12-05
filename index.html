@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harizo</title>
+<style>
+  :root { --bg:#eef1f8; --fg:#1d1d1f; --body:#cfd6e6; --face:#1b2233; --glow:#3ddcff; --btn:#2f5fd0; --muted:#6b7285; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#12141b; --fg:#ececef; --body:#8b95b0; --face:#0b0e16; --glow:#3ddcff; --btn:#4a73e0; --muted:#9aa1b5; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center;
+         gap:18px; padding:16px; background:var(--bg); color:var(--fg); font-family:system-ui,-apple-system,"Segoe UI",sans-serif; }
+  h1 { margin:0; font-size:20px; letter-spacing:.5px; }
+  h1 small { font-weight:400; color:var(--muted); font-size:13px; margin-left:6px; }
+  .credito { padding:8px 18px; border-radius:999px; font-weight:700; font-size:14px; letter-spacing:1.5px; text-align:center;
+             color:var(--glow); background:var(--face); border:2px solid var(--glow); box-shadow:0 0 14px rgba(61,220,255,.55);
+             animation: brilho 2.5s ease-in-out infinite; }
+  @keyframes brilho { 50% { box-shadow:0 0 26px rgba(61,220,255,.9); } }
+  svg { width:min(300px,70vw); height:auto; overflow:visible; }
+  #robo { animation: flutuar 3s ease-in-out infinite; }
+  @keyframes flutuar { 50% { transform: translateY(-8px); } }
+  .olho { fill:var(--glow); transform-box:fill-box; transform-origin:center; animation: piscar 5s infinite; }
+  @keyframes piscar { 0%,94%,100% { transform:scaleY(1); } 97% { transform:scaleY(.1); } }
+  #boca { fill:var(--glow); transform-box:fill-box; transform-origin:center; transform:scaleY(.25); }
+  #antena { fill:var(--muted); }
+  #orelhaE, #orelhaD { fill:var(--muted); }
+
+  [data-estado="ouvindo"] .olho { transform:scale(1.25); animation:none; }
+  [data-estado="ouvindo"] #orelhaE, [data-estado="ouvindo"] #orelhaD { fill:var(--glow); animation: pulso .9s infinite; }
+  @keyframes pulso { 50% { opacity:.35; } }
+
+  [data-estado="pensando"] #olhos { animation: olhar 1.2s ease-in-out infinite; }
+  @keyframes olhar { 0%,100% { transform:translateX(-7px); } 50% { transform:translateX(7px); } }
+  [data-estado="pensando"] #antena { fill:var(--glow); animation: pulso .6s infinite; }
+
+  [data-estado="falando"] #boca { animation: falar .28s ease-in-out infinite alternate; }
+  @keyframes falar { from { transform:scaleY(.3); } to { transform:scaleY(1.6); } }
+
+  #legenda { min-height:3.2em; max-width:min(520px,90vw); text-align:center; line-height:1.4; color:var(--muted); }
+  #legenda b { color:var(--fg); font-weight:500; }
+  #mic { width:84px; height:84px; border-radius:50%; border:0; background:var(--btn); color:#fff; cursor:pointer;
+         display:grid; place-items:center; box-shadow:0 6px 18px rgba(0,0,0,.25); }
+  #mic svg { width:36px; }
+  [data-estado="ouvindo"] #mic { animation: pulso .9s infinite; background:#d63a4a; }
+  label { font-size:14px; color:var(--muted); display:flex; gap:6px; align-items:center; }
+</style>
+</head>
+<body data-estado="parado">
+<h1>Harizo <small>versão de teste</small></h1>
+<div class="credito">DESENVOLVIDO POR JARDEL FRAN!</div>
+
+<svg viewBox="0 0 300 300" aria-label="Robô Harizo">
+  <g id="robo">
+    <line x1="150" y1="30" x2="150" y2="62" stroke="var(--muted)" stroke-width="6" stroke-linecap="round"/>
+    <circle id="antena" cx="150" cy="24" r="10"/>
+    <rect id="orelhaE" x="42" y="108" width="20" height="56" rx="10"/>
+    <rect id="orelhaD" x="238" y="108" width="20" height="56" rx="10"/>
+    <rect x="58" y="62" width="184" height="148" rx="44" fill="var(--body)"/>
+    <rect x="76" y="80" width="148" height="112" rx="30" fill="var(--face)"/>
+    <g id="olhos">
+      <ellipse class="olho" cx="120" cy="124" rx="14" ry="17"/>
+      <ellipse class="olho" cx="180" cy="124" rx="14" ry="17"/>
+    </g>
+    <rect id="boca" x="130" y="160" width="40" height="8" rx="4"/>
+    <rect x="96" y="222" width="108" height="56" rx="22" fill="var(--body)"/>
+    <circle cx="150" cy="250" r="8" fill="var(--glow)" opacity=".8"/>
+  </g>
+</svg>
+
+<div id="legenda">Toque no microfone e fale com o Harizo.</div>
+
+<button id="mic" aria-label="Falar com o Harizo">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/>
+  </svg>
+</button>
+<label><input type="checkbox" id="continuo"> Conversa contínua</label>
+
+<script>
+  // Troque pelo endereço do seu Worker depois de publicá-lo na Cloudflare.
+  const WORKER_URL = "https://harizo.SEUUSUARIO.workers.dev";
+
+  const corpo = document.body;
+  const legenda = document.getElementById("legenda");
+  const mic = document.getElementById("mic");
+  const continuo = document.getElementById("continuo");
+  const historico = [];
+  let ouvindo = false;
+
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    legenda.textContent = "Este navegador não reconhece voz. Abra no Google Chrome ou no Edge.";
+    mic.disabled = true;
+  }
+
+  const estado = (e) => (corpo.dataset.estado = e);
+
+  // Escolhe uma voz em português do Brasil (as vozes carregam de forma assíncrona).
+  let voz = null;
+  function escolherVoz() {
+    const vozes = speechSynthesis.getVoices();
+    voz = vozes.find((v) => v.lang === "pt-BR") || vozes.find((v) => v.lang.startsWith("pt")) || null;
+  }
+  speechSynthesis.onvoiceschanged = escolherVoz;
+  escolherVoz();
+
+  function falar(texto) {
+    speechSynthesis.cancel();
+    const fala = new SpeechSynthesisUtterance(texto);
+    fala.lang = "pt-BR";
+    if (voz) fala.voice = voz;
+    fala.onstart = () => estado("falando");
+    fala.onend = fala.onerror = () => {
+      estado("parado");
+      if (continuo.checked) ouvir();
+    };
+    speechSynthesis.speak(fala);
+  }
+
+  async function perguntar(texto) {
+    legenda.innerHTML = "<b>Você:</b> " + texto.replace(/</g, "&lt;");
+    historico.push({ role: "user", text: texto });
+    estado("pensando");
+    try {
+      const r = await fetch(WORKER_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mensagens: historico }),
+      });
+      const dados = await r.json();
+      const resposta = (dados.resposta || dados.erro || "Algo deu errado.").replace(/[*_#`]/g, "");
+      if (dados.resposta) historico.push({ role: "assistant", text: resposta });
+      legenda.textContent = resposta;
+      falar(resposta);
+    } catch {
+      estado("parado");
+      legenda.textContent = "Não consegui falar com o servidor. Tente de novo.";
+    }
+  }
+
+  function ouvir() {
+    if (ouvindo) return;
+    const rec = new SR();
+    rec.lang = "pt-BR";
+    rec.interimResults = true;
+    let final = "";
+    rec.onstart = () => { ouvindo = true; estado("ouvindo"); legenda.textContent = "Estou ouvindo..."; };
+    rec.onresult = (ev) => {
+      let parcial = "";
+      for (let i = ev.resultIndex; i < ev.results.length; i++) {
+        const t = ev.results[i][0].transcript;
+        if (ev.results[i].isFinal) final += t; else parcial += t;
+      }
+      legenda.textContent = final + parcial;
+    };
+    rec.onerror = (ev) => {
+      ouvindo = false;
+      estado("parado");
+      if (ev.error === "not-allowed") legenda.textContent = "Preciso da permissão do microfone para te ouvir.";
+      else if (ev.error !== "no-speech" && ev.error !== "aborted") legenda.textContent = "Não consegui te ouvir. Tente de novo.";
+    };
+    rec.onend = () => {
+      ouvindo = false;
+      if (final.trim()) perguntar(final.trim());
+      else if (corpo.dataset.estado === "ouvindo") estado("parado");
+    };
+    rec.start();
+  }
+
+  mic.addEventListener("click", () => {
+    if (corpo.dataset.estado === "falando") { speechSynthesis.cancel(); estado("parado"); return; }
+    ouvir();
+  });
+</script>
+</body>
+</html>
